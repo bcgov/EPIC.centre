@@ -106,6 +106,15 @@ export interface MapWidgetProps {
   basemapStyles?: MapBasemapStyles;
 
   /**
+   * Root of DataBC's SiteMinder-protected GeoServer gateway, e.g.
+   * `https://apps.gov.bc.ca/ext/sgw`. Restricted (IDIR) layers are drawn from it
+   * with the user's own SiteMinder session cookie, so the host must be served
+   * from `*.gov.bc.ca` and allow this origin in its CSP `connect-src` and
+   * `img-src`. Omit it and restricted layers are not offered.
+   */
+  secureGeoServerUrl?: string;
+
+  /**
    * Height of the widget's root element. A number is treated as pixels; a string
    * is used verbatim. Defaults to `"100%"`, which fills the host's container —
    * prefer sizing the container over passing a fixed height.
