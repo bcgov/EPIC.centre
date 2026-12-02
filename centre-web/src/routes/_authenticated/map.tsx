@@ -37,6 +37,7 @@ function MapPage() {
       <MapWidgetRemote
         apiBaseUrl={AppConfig.mapApiUrl}
         getAccessToken={getAccessToken}
+        secureGeoServerUrl={AppConfig.mapSgwUrl || undefined}
       />
     </Box>
   );

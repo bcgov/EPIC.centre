@@ -31,6 +31,8 @@ VITE_MAP_API_URL=http://localhost:5000/api
 
 Or point both at a deployed environment's map. Either way, map-api has to list this app's origin in `CORS_ORIGIN` and `epic-centre` in `ALLOWED_CLIENT_IDS`, or every call fails.
 
+Restricted (IDIR) map layers also need `VITE_MAP_SGW_URL`, the root of DataBC's SiteMinder GeoServer gateway: `https://test.apps.gov.bc.ca/ext/sgw` for dev and test, `https://apps.gov.bc.ca/ext/sgw` for prod. The map reads them with the user's own SiteMinder session, so the gateway is allowed in the CSP in `nginx/nginx.conf`. From localhost the session cookie may not be sent, so these layers are best checked on a deployed environment.
+
 Two files here are copies taken from EPIC.map and should stay byte-for-byte copies:
 
 - `federation.shared.mjs` - the modules Centre and the map share (React, MUI, emotion). From `EPIC.map/packages/epic-map/federation.shared.mjs`.
@@ -66,6 +68,7 @@ Common values:
 | `VITE_INTRANET_HUB_URL` | Launchpad support/intranet link |
 | `VITE_MAP_WIDGET_URL` | Origin of the EPIC map's federated remote (`remoteEntry.js` hangs off it) |
 | `VITE_MAP_API_URL` | map-api base URL, including `/api` |
+| `VITE_MAP_SGW_URL` | SiteMinder gateway root for the map's restricted (IDIR) layers; unset hides them |
 
 ## Main Routes
 

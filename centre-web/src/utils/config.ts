@@ -14,6 +14,7 @@ declare global {
       VITE_INTRANET_HUB_URL: string;
       VITE_MAP_WIDGET_URL: string;
       VITE_MAP_API_URL: string;
+      VITE_MAP_SGW_URL: string;
     };
   }
 }
@@ -47,6 +48,9 @@ const MAP_WIDGET_URL =
 // map-api base URL, including /api.
 const MAP_API_URL =
   window._env_?.VITE_MAP_API_URL || import.meta.env.VITE_MAP_API_URL || "";
+// SiteMinder gateway root for the map's restricted (IDIR) layers; unset, they are not offered.
+const MAP_SGW_URL =
+  window._env_?.VITE_MAP_SGW_URL || import.meta.env.VITE_MAP_SGW_URL || "";
 
 export const AppConfig = {
   apiUrl: `${API_URL}/api`,
@@ -64,6 +68,7 @@ export const AppConfig = {
   mapEnabled: Boolean(MAP_WIDGET_URL && MAP_API_URL),
   mapWidgetEntry: `${MAP_WIDGET_URL.replace(/\/$/, "")}/remoteEntry.js`,
   mapApiUrl: MAP_API_URL,
+  mapSgwUrl: MAP_SGW_URL,
 };
 
 export const OidcConfig = {

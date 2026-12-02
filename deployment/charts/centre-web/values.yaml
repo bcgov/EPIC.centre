@@ -33,4 +33,9 @@ urls:
   #   mapApi: https://map-api-c8b80a-dev.apps.gold.devops.gov.bc.ca/api
   mapWidget: ""
   mapApi: ""
+  # SiteMinder gateway for the map's restricted (IDIR) layers; empty hides them.
+  # Pairs with the Keycloak environment's SiteMinder:
+  #   dev, test: https://test.apps.gov.bc.ca/ext/sgw
+  #   prod:      https://apps.gov.bc.ca/ext/sgw
+  mapSgw: ""
 
