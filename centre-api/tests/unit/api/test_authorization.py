@@ -145,7 +145,8 @@ class TestUsersAuthorization:
         response = client.get(f'/api/users{query}')
 
         assert response.status_code == HTTPStatus.OK
-        expected = {'id': 'u1', 'first_name': 'Ann', 'last_name': 'Lee', 'username': 'u1@idir'}
+        expected = {'id': 'u1', 'first_name': 'Ann', 'last_name': 'Lee', 'username': 'u1@idir',
+                    'email': 'ann@gov.bc.ca', 'enabled': True}
         if include_groups:
             expected.update(apps=[], group_paths=[])
         assert response.get_json() == [expected]

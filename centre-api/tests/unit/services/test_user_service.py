@@ -167,7 +167,8 @@ class TestUserLookup:
 
         users = UserService.get_users(search_text='lee')
 
-        assert users == [{'id': 'u1', 'first_name': 'Ann', 'last_name': 'Lee', 'username': 'someone@idir'}]
+        assert users == [{'id': 'u1', 'first_name': 'Ann', 'last_name': 'Lee', 'username': 'someone@idir',
+                          'email_address': 'ann@gov.bc.ca', 'enabled': True}]
         mock_get_users.assert_called_once_with('lee', False)
 
     @patch('centre_api.services.user_service.AuthApiService.get_users')

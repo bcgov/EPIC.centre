@@ -19,3 +19,15 @@ export const getAppChipTitle = (appName: string): string => {
     ] || appName
   );
 };
+
+/** "Last, First", as the user lists show and sort names. */
+export const lastFirstName = (user: {
+  first_name?: string | null;
+  last_name?: string | null;
+}): string => `${user.last_name ?? ""}, ${user.first_name ?? ""}`;
+
+/** "Active" or "Inactive"; empty when the API didn't say. */
+export const accountStatus = (user: { enabled?: boolean }): string => {
+  if (user.enabled === undefined) return "";
+  return user.enabled ? "Active" : "Inactive";
+};

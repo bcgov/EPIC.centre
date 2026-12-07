@@ -36,6 +36,9 @@ from centre_api.utils.token_info import TokenInfo
 # The fields EPIC.auth lets Centre change; only these go into the access audit
 USER_UPDATE_FIELDS = ('enabled', 'firstName', 'lastName')
 
+# The fields All Users shows and searches
+LIST_FIELDS = ('id', 'first_name', 'last_name', 'username', 'email_address', 'enabled')
+
 
 class UserService:
     """Service for handling user-related operations."""
@@ -71,7 +74,7 @@ class UserService:
         for user in users:
             if not str(user.get('username', '')).casefold().endswith('@idir'):
                 continue
-            item = {key: user.get(key) for key in ('id', 'first_name', 'last_name', 'username')}
+            item = {key: user.get(key) for key in LIST_FIELDS}
             if include_groups:
                 apps = cls._enrich_user_with_apps(user, current_user)['apps']
                 item['apps'] = [{'name': app['name'], 'group_path': app['group_path']}

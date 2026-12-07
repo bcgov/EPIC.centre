@@ -13,6 +13,9 @@ export type CentreUserListItem = {
   username: string;
   first_name: string | null;
   last_name: string | null;
+  email?: string | null;
+  // Missing from an API older than the web app; unknown, not inactive
+  enabled?: boolean;
   apps?: { name: string; group_path: string }[];
   group_paths?: string[];
 };
