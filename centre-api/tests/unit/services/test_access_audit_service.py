@@ -124,7 +124,7 @@ class TestGetAll:
             patch('centre_api.services.access_audit_service.AccessAudit.get_all',
                   return_value=[row]) as mock_get_all,
             patch('centre_api.services.access_audit_service.AuthApiService.get_users',
-                  return_value=[{'username': 'admin@idir', 'first_name': 'Jane', 'last_name': 'Smith'}]),
+                  return_value=[{'username': 'ADMIN@idir', 'first_name': 'Jane', 'last_name': 'Smith'}]),
         ):
             yield mock_get_all
 

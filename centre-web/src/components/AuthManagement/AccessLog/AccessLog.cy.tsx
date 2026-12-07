@@ -101,7 +101,8 @@ const rgb = (hex: string) => {
   return `rgb(${r}, ${g}, ${b})`;
 };
 
-const row = (index: number) => cy.get("tbody tr").eq(index);
+const rows = () => cy.get("tbody tr");
+const row = (index: number) => rows().eq(index);
 const search = () => cy.get('input[aria-label="Search by admin or user name"]');
 
 describe("AccessLog", () => {
@@ -177,6 +178,22 @@ describe("AccessLog", () => {
     cy.get('[role="option"]').contains("EPIC.track").click();
     cy.get("tbody tr").should("have.length", 2);
     cy.get("tbody").should("not.contain.text", "Updated account");
+  });
+
+  it("goes back to the last page left when a search shrinks the list", () => {
+    const many = Array.from({ length: 12 }, (_, i) =>
+      entry(i + 1, {
+        created_date: `2026-11-${21 - i}T18:05:00`,
+        ...(i < 3 ? { actor: DANA.username, actor_name: DANA.name } : {}),
+      }),
+    );
+    mountLog({ statusCode: 200, body: many });
+
+    cy.get('button[aria-label="Go to next page"]').click();
+    rows().should("have.length", 2);
+
+    search().type("dana");
+    rows().should("have.length", 3).each(($row) => expect($row.text()).to.contain(DANA.name));
   });
 
   it("sorts by any column, newest first until asked otherwise", () => {
