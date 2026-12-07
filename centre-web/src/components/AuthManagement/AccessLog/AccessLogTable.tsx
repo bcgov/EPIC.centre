@@ -10,6 +10,7 @@ import {
   Tooltip,
 } from "@mui/material";
 import { ReactNode, useMemo, useState } from "react";
+import { BCDesignTokens } from "epic.theme";
 import {
   CentreSortableHeadCell,
   CentreTableCell,
@@ -22,6 +23,7 @@ import {
   ACTION_LABELS,
   describeChange,
   describeResult,
+  failureReason,
   formatAuditDate,
   personName,
 } from "./utils";
@@ -37,12 +39,12 @@ type SortField =
 
 const COLUMNS: { field: SortField; label: string; width: string }[] = [
   { field: "date", label: "Date", width: "13%" },
-  { field: "admin", label: "Admin", width: "14%" },
+  { field: "admin", label: "Admin", width: "15%" },
   { field: "action", label: "Action", width: "13%" },
-  { field: "user", label: "User", width: "14%" },
-  { field: "application", label: "Application", width: "12%" },
-  { field: "change", label: "Change", width: "17%" },
-  { field: "result", label: "Result", width: "17%" },
+  { field: "user", label: "User", width: "15%" },
+  { field: "application", label: "Application", width: "15%" },
+  { field: "change", label: "Change", width: "19%" },
+  { field: "result", label: "Result", width: "10%" },
 ];
 
 // Each column sorts by the text it shows
@@ -151,10 +153,25 @@ export const AccessLogTable = ({
         <CentreTableCell sx={{ wordBreak: "break-word" }}>
           {describeChange(entry) || "--"}
         </CentreTableCell>
-        <CentreTableCell
-          sx={entry.succeeded ? undefined : { color: "error.main" }}
-        >
-          {describeResult(entry)}
+        <CentreTableCell sx={{ wordBreak: "break-word" }}>
+          {entry.succeeded ? (
+            "Succeeded"
+          ) : (
+            <Box sx={{ color: "error.main" }}>
+              Failed
+              {failureReason(entry) && (
+                <Box
+                  component="span"
+                  sx={{
+                    display: "block",
+                    fontSize: BCDesignTokens.typographyFontSizeSmallBody,
+                  }}
+                >
+                  {failureReason(entry)}
+                </Box>
+              )}
+            </Box>
+          )}
         </CentreTableCell>
       </TableRow>
     ));

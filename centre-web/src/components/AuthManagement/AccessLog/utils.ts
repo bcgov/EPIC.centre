@@ -68,9 +68,13 @@ export const describeChange = (entry: AccessAuditEntry): string => {
   }
 };
 
+/** Why EPIC.auth refused or failed the change; empty when it succeeded or no reason was saved. */
+export const failureReason = (entry: AccessAuditEntry): string =>
+  entry.succeeded ? "" : splitDetail(entry).reason;
+
 export const describeResult = (entry: AccessAuditEntry): string => {
   if (entry.succeeded) return "Succeeded";
-  const { reason } = splitDetail(entry);
+  const reason = failureReason(entry);
   return reason ? `Failed: ${reason}` : "Failed";
 };
 

@@ -141,11 +141,14 @@ describe("AccessLog", () => {
 
     row(2).within(() => {
       cy.contains("Removed all access");
-      cy.contains("td", "Failed: EPIC.auth returned 403").should("have.css", "color", rgb(theme.palette.error.main));
+      cy.get("td").eq(6).within(() => {
+        cy.contains("Failed").should("have.css", "color", rgb(theme.palette.error.main));
+        cy.contains("span", "EPIC.auth returned 403");
+      });
     });
     row(3).within(() => {
       cy.contains("Renamed to Bob Jones");
-      cy.contains("Failed: EPIC.auth could not be reached: ConnectionError");
+      cy.get("td").eq(6).should("contain.text", "Failed").and("contain.text", "EPIC.auth could not be reached: ConnectionError");
     });
   });
 
@@ -194,7 +197,7 @@ describe("AccessLog", () => {
     row(4).should("contain.text", UNKNOWN);
 
     heading("Result").find("span").first().click();
-    row(0).should("contain.text", "Failed: EPIC.auth could not be reached");
+    row(0).should("contain.text", "EPIC.auth could not be reached");
 
     heading("Date").find("span").first().click();
     row(0).should("contain.text", "Granted access");
