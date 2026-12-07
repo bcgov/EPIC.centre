@@ -6,7 +6,7 @@ import {
 } from "@/components/Shared/CentreTable";
 import { CentreUserListItem } from "@/models/CentreUser";
 import { useNavigate } from "@tanstack/react-router";
-import { lastFirstName } from "../../utils";
+import { accountStatus, lastFirstName } from "../../utils";
 
 type Props = {
   readonly user: CentreUserListItem;
@@ -14,6 +14,7 @@ type Props = {
 
 export default function UsersTableRow({ user }: Props) {
   const navigate = useNavigate();
+  const status = accountStatus(user);
 
   const openUser = () => {
     navigate({
@@ -39,9 +40,9 @@ export default function UsersTableRow({ user }: Props) {
         {user.email || "--"}
       </CentreTableCell>
       <CentreTableCell>
-        {user.enabled === undefined && "--"}
-        {user.enabled === true && <GreenBadge label="Active" />}
-        {user.enabled === false && <GreyBadge label="Inactive" />}
+        {status === "" && "--"}
+        {status === "Active" && <GreenBadge label="Active" />}
+        {status === "Inactive" && <GreyBadge label="Inactive" />}
       </CentreTableCell>
     </CentreClickableRow>
   );

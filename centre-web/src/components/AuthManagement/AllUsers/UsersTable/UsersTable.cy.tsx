@@ -69,10 +69,20 @@ describe("UsersTable", () => {
     rows().eq(2).should("contain.text", "Inactive");
   });
 
-  it("doesn't call a user inactive when the API doesn't send their status", () => {
-    mountTable([user(4, "Baker", { enabled: undefined })]);
+  it("doesn't call a user inactive when their status is missing or null", () => {
+    mountTable([
+      user(4, "Adams", { enabled: false }),
+      user(5, "Baker", { enabled: undefined }),
+      user(6, "Carter", { enabled: null }),
+    ]);
 
-    rows().eq(0).find("td").eq(2).should("have.text", "--");
+    rows().eq(1).find("td").eq(2).should("have.text", "--");
+    rows().eq(2).find("td").eq(2).should("have.text", "--");
+
+    // Unknown sorts before Inactive
+    heading("Status").click();
+    rows().eq(1).should("contain.text", "Carter, Pat");
+    rows().eq(2).should("contain.text", "Adams, Pat");
   });
 
   it("sorts by every column", () => {

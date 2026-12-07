@@ -27,7 +27,7 @@ export const lastFirstName = (user: {
 }): string => `${user.last_name ?? ""}, ${user.first_name ?? ""}`;
 
 /** "Active" or "Inactive"; empty when the API didn't say. */
-export const accountStatus = (user: { enabled?: boolean }): string => {
-  if (user.enabled === undefined) return "";
+export const accountStatus = (user: { enabled?: boolean | null }): string => {
+  if (typeof user.enabled !== "boolean") return "";
   return user.enabled ? "Active" : "Inactive";
 };

@@ -14,8 +14,8 @@ export type CentreUserListItem = {
   first_name: string | null;
   last_name: string | null;
   email?: string | null;
-  // Missing from an API older than the web app; unknown, not inactive
-  enabled?: boolean;
+  // Missing from an API older than the web app, or null if EPIC.auth didn't send it: unknown, not inactive
+  enabled?: boolean | null;
   apps?: { name: string; group_path: string }[];
   group_paths?: string[];
 };
