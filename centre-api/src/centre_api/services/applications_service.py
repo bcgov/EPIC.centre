@@ -1,7 +1,6 @@
 """Service for applications management."""
 import datetime
 import os
-from collections import defaultdict
 
 import requests
 from flask import current_app
@@ -25,6 +24,21 @@ from centre_api.utils.token_info import TokenInfo
 def is_hidden_in_centre(role_group: dict) -> bool:
     """Return True if a Keycloak role group is marked hidden in Centre."""
     return role_group.get('attributes', {}).get('hide_in_centre', ['false'])[0] == 'true'
+
+
+def highest_role_groups(groups: list) -> dict:
+    """Return the user's highest-level role group in each app, keyed by app name."""
+    highest = {}
+    for group in groups:
+        app_group, _, role = (group.get('path') or '').partition('/')
+        app_name = GROUP_TO_APP_NAME_MAP.get(app_group)
+        level = group.get('level')
+        # An app's own group (e.g. COMPLIANCE) is not a role, even when Keycloak gives it a level
+        if not app_name or not role or level is None:
+            continue
+        if app_name not in highest or level > highest[app_name]['level']:
+            highest[app_name] = group
+    return highest
 
 
 class ApplicationsService:
@@ -64,29 +78,11 @@ class ApplicationsService:
         if not user or 'groups' not in user:
             return {}
 
-        app_roles = defaultdict(lambda: {'level': float('-inf'), 'role': None})
-
-        for group in user.get('groups', []):
-            level = group.get('level')
-            # EPIC.auth sends null for parent groups and groups without a numeric level
-            if level is None:
-                continue
-            path = group.get('path', '')
-            display_name = group.get('display_name', '')
-            top_path = path.split('/')[0]
-            app_name = GROUP_TO_APP_NAME_MAP.get(top_path)
-
-            if app_name and level > app_roles[app_name]['level']:
-                app_roles[app_name] = {
-                    'level': level,
-                    'role': display_name
-                }
-
-        result = {}
-        for app_name, role_info in app_roles.items():
-            if role_info['role']:
-                result[app_name] = role_info['role']
-        return result
+        return {
+            app_name: group['display_name']
+            for app_name, group in highest_role_groups(user['groups']).items()
+            if group.get('display_name')
+        }
 
     @classmethod
     def get_all(cls):
