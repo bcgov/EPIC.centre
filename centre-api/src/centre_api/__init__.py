@@ -3,6 +3,7 @@
 This module is for the initiation of the flask app.
 """
 
+import logging
 import os
 from http import HTTPStatus
 
@@ -53,6 +54,8 @@ def create_app(run_mode=os.getenv('FLASK_ENV', 'production')):
 
     # All configuration are in config file
     app.config.from_object(get_named_config(run_mode))
+    # Flask's default WARNING would drop the access audit's log lines
+    app.logger.setLevel(logging.INFO)
 
     # Setup CORS - centralized configuration for all routes
     CORS(

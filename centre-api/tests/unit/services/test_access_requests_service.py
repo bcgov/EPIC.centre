@@ -13,11 +13,12 @@
 # limitations under the License.
 """Unit tests for AccessRequestsService."""
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 import requests
 
+from centre_api.enums.access_audit_action import AccessAuditAction
 from centre_api.enums.access_request_status import AccessRequestsStatusEnum
 from centre_api.enums.epic_app import EpicAdminGroupsPath, EpicAppName
 from centre_api.exceptions import BadRequestError
@@ -29,9 +30,12 @@ TRACK_ADMIN = {'groups': [{'path': EpicAdminGroupsPath.TRACK.value}]}
 REJECTED = AccessRequestsStatusEnum.REJECTED.value
 
 
+pytestmark = pytest.mark.usefixtures('audit')
+
+
 def _access_request(app_name, status=AccessRequestsStatusEnum.PENDING):
     """Build a fake access request."""
-    access_request = SimpleNamespace(app=SimpleNamespace(name=app_name), status=status, user_auth_guid='guid-1')
+    access_request = SimpleNamespace(id=3, app=SimpleNamespace(name=app_name), status=status, user_auth_guid='guid-1')
     access_request.to_dict = lambda: {'status': access_request.status}
     return access_request
 
@@ -114,6 +118,29 @@ class TestProcessAccessRequest:
 
         assert access_request.status == REJECTED
         mocks.queue_email.assert_not_called()
+
+    def test_rejection_is_recorded_with_the_admin(self, mocks, audit):
+        """A rejection is recorded in its own transaction, and the request names who rejected it."""
+        mocks.get_user.return_value = DST_ADMIN
+        mocks.get_requester.return_value = {'username': 'requester@idir'}
+        access_request = _access_request(EpicAppName.EPIC_TRACK.value)
+        mocks.find.return_value = access_request
+
+        AccessRequestsService.process_access_request(3, REJECTED)
+
+        audit.assert_called_once_with(AccessAuditAction.DENY, 'requester@idir', session=ANY,
+                                      app_name=EpicAppName.EPIC_TRACK.value, access_request_id=3)
+        assert access_request.updated_by == 'admin@idir'
+
+    def test_rejection_of_deleted_requester_is_recorded_by_their_id(self, mocks, audit):
+        """A requester EPIC.auth can't find is recorded by the id on their request."""
+        mocks.get_user.return_value = DST_ADMIN
+        mocks.get_requester.side_effect = requests.HTTPError('500 Server Error')
+        mocks.find.return_value = _access_request(EpicAppName.EPIC_TRACK.value)
+
+        AccessRequestsService.process_access_request(3, REJECTED)
+
+        assert audit.call_args.args == (AccessAuditAction.DENY, 'guid-1')
 
 
 class TestUserAccessRequests:

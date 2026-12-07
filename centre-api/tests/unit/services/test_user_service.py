@@ -18,6 +18,7 @@ from unittest.mock import patch
 import pytest
 import requests
 
+from centre_api.enums.access_audit_action import AccessAuditAction
 from centre_api.enums.access_request_status import AccessRequestsStatusEnum
 from centre_api.enums.epic_app import EpicAdminGroupsPath, EpicAppClientName, EpicAppName, EpicGroups
 from centre_api.exceptions import BadRequestError
@@ -37,9 +38,12 @@ DST_ADMIN = {'username': 'caller@idir', 'groups': [{'path': EpicAdminGroupsPath.
 COMPLIANCE_ADMIN = {'username': 'caller@idir', 'groups': [{'path': EpicAdminGroupsPath.COMPLIANCE.value}]}
 
 
+pytestmark = pytest.mark.usefixtures('audit')
+
+
 def _access_request(app_name, status=AccessRequestsStatusEnum.PENDING):
     """Build a fake access request."""
-    return SimpleNamespace(app=SimpleNamespace(name=app_name), user_auth_guid='requester-guid', status=status)
+    return SimpleNamespace(id=7, app=SimpleNamespace(name=app_name), user_auth_guid='requester-guid', status=status)
 
 
 class TestUserLookup:
@@ -529,3 +533,108 @@ class TestRevokeUserAccess:
 
         assert result == {'ok': True}
         mock_remove_work.assert_called_once()
+
+
+TRACK_USER = f'{EpicGroups.TRACK.value}/USER'
+
+
+class TestAccessAudit:
+    """Each change made through Centre is recorded with the admin who made it."""
+
+    @pytest.fixture
+    def grant(self):
+        """Let the caller grant Track roles; yields the mock of EPIC.auth's group update."""
+        with (
+            patch('centre_api.services.user_service.UserService.has_admin_access_on_app', return_value=True),
+            patch('centre_api.services.user_service.AuthApiService.get_group', return_value=TRACK_GROUP),
+            patch('centre_api.services.user_service.AuthApiService.update_user_group') as mock_update_group,
+        ):
+            yield mock_update_group
+
+    def test_grant_without_a_request_is_recorded(self, audit, grant):
+        """A grant made without a request is recorded as GRANT, committed on its own."""
+        UserService.update_user_access('abc123@idir', {'app_name': EpicAppName.EPIC_TRACK.value, 'group_name': 'USER'})
+
+        audit.assert_called_once_with(AccessAuditAction.GRANT, 'abc123@idir', app_name=EpicAppName.EPIC_TRACK.value,
+                                      group_path=TRACK_USER, access_request_id=None)
+
+    def test_approval_is_recorded_in_the_requests_transaction(self, audit, grant):
+        """An approval is recorded with its request, in the same transaction that marks it approved."""
+        access_request = _access_request(EpicAppName.EPIC_TRACK.value)
+        with (
+            patch('centre_api.services.user_service.AccessRequestsModal.find_by_id', return_value=access_request),
+            patch('centre_api.services.user_service.AuthApiService.get_user_by_id',
+                  return_value={'username': 'abc123@idir'}),
+            patch('centre_api.services.user_service.session_scope') as mock_session_scope,
+            patch('centre_api.services.user_service._queue_access_granted_email'),
+        ):
+            UserService.update_user_access('abc123@idir', {
+                'app_name': EpicAppName.EPIC_TRACK.value, 'group_name': 'USER', 'access_request_id': 7,
+            })
+
+        session = mock_session_scope.return_value.__enter__.return_value
+        audit.assert_called_once_with(AccessAuditAction.APPROVE, 'abc123@idir', session=session,
+                                      app_name=EpicAppName.EPIC_TRACK.value, group_path=TRACK_USER,
+                                      access_request_id=7)
+        assert access_request.updated_by == 'admin@idir'
+
+    def test_grant_epic_auth_refuses_is_recorded_as_failed(self, audit, grant):
+        """A grant EPIC.auth refuses is recorded as failed, and the error still reaches the caller."""
+        grant.side_effect = requests.HTTPError(response=SimpleNamespace(status_code=403))
+
+        with pytest.raises(requests.HTTPError):
+            UserService.update_user_access('abc123@idir', {'app_name': EpicAppName.EPIC_TRACK.value,
+                                                           'group_name': 'USER'})
+
+        audit.assert_called_once_with(AccessAuditAction.GRANT, 'abc123@idir', succeeded=False,
+                                      detail='EPIC.auth returned 403', app_name=EpicAppName.EPIC_TRACK.value,
+                                      group_path=TRACK_USER, access_request_id=None)
+
+    def test_change_centre_refuses_is_not_recorded(self, audit):
+        """Only changes sent to EPIC.auth are recorded; Centre's own refusals are not."""
+        with (
+            patch('centre_api.services.user_service.UserService.has_admin_access_on_app', return_value=False),
+            pytest.raises(PermissionError),
+        ):
+            UserService.update_user_access('abc123@idir', {'app_name': EpicAppName.EPIC_TRACK.value,
+                                                           'group_name': 'USER'})
+
+        audit.assert_not_called()
+
+    def test_revoke_is_recorded_against_the_apps_group(self, audit):
+        """A revoke removes every role in the app, so it is recorded against the app's group."""
+        with (
+            patch('centre_api.services.user_service.UserService.has_admin_access_on_app', return_value=True),
+            patch('centre_api.services.user_service.AuthApiService.delete_user_group'),
+        ):
+            UserService.revoke_user_access('abc123@idir', {'app_name': EpicAppName.EPIC_ENGAGE.value})
+
+        audit.assert_called_once_with(AccessAuditAction.REVOKE, 'abc123@idir', app_name=EpicAppName.EPIC_ENGAGE.value,
+                                      group_path=EpicGroups.ENGAGE.value)
+
+    @pytest.fixture
+    def dst_admin(self):
+        """Make the caller a DST admin; yields the mock of EPIC.auth's user update."""
+        with (
+            patch('centre_api.services.user_service.TokenInfo.get_username', return_value='caller@idir'),
+            patch('centre_api.services.user_service.AuthApiService.get_user_by_username', return_value=DST_ADMIN),
+            patch('centre_api.services.user_service.AuthApiService.is_admin_of_app', return_value=True),
+            patch('centre_api.services.user_service.AuthApiService.patch_user') as mock_patch_user,
+        ):
+            yield mock_patch_user
+
+    def test_user_update_is_recorded_with_the_fields_changed(self, audit, dst_admin):
+        """Enabling, disabling or renaming records the fields sent."""
+        UserService.update_user_status('someone@idir', {'enabled': False})
+
+        audit.assert_called_once_with(AccessAuditAction.UPDATE_USER, 'someone@idir', detail='{"enabled": false}')
+
+    def test_failed_user_update_records_the_fields_and_the_reason(self, audit, dst_admin):
+        """A user update EPIC.auth can't make keeps the fields sent alongside why it failed."""
+        dst_admin.side_effect = requests.ConnectionError()
+
+        with pytest.raises(requests.ConnectionError):
+            UserService.update_user_status('someone@idir', {'enabled': False})
+
+        audit.assert_called_once_with(AccessAuditAction.UPDATE_USER, 'someone@idir', succeeded=False,
+                                      detail='{"enabled": false}; EPIC.auth could not be reached: ConnectionError')
