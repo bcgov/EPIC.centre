@@ -183,6 +183,18 @@ class TestAccessLevelLookups:
 
         assert apps[0]['user']['access_level'] == 'User'
 
+    @pytest.mark.parametrize('method', ['get_all', 'get_request_catalog'])
+    def test_app_group_is_not_a_role(self, lookup_mocks, method):
+        """The app's own group gives no access level, even with the same level as the user's role."""
+        lookup_mocks.get_user.return_value = {'groups': [
+            {'path': 'TRACK', 'level': 0, 'display_name': ''},
+            {'path': 'TRACK/VIEWER', 'level': 0, 'display_name': 'Viewer'},
+        ]}
+
+        apps = getattr(ApplicationsService, method)()
+
+        assert apps[0]['user']['access_level'] == 'Viewer'
+
 
 class TestAppAccessLevels:
     """Access levels offered for an app."""

@@ -13,7 +13,6 @@
 # limitations under the License.
 """user functions."""
 import os
-from collections import defaultdict
 
 import requests
 
@@ -25,7 +24,7 @@ from centre_api.exceptions import BadRequestError
 from centre_api.models.access_requests import AccessRequests as AccessRequestsModal
 from centre_api.models.db import session_scope
 from centre_api.models.email_queue import EmailQueue
-from centre_api.services.applications_service import is_hidden_in_centre
+from centre_api.services.applications_service import highest_role_groups, is_hidden_in_centre
 from centre_api.services.auth_api_service import AuthApiService
 from centre_api.services.submit_api_service import SubmitApiService
 from centre_api.utils.token_info import TokenInfo
@@ -77,43 +76,15 @@ class UserService:
     @staticmethod
     def _enrich_user_with_apps(user, current_user=None):
         """Enrich a single user dictionary with app names and highest level roles based on their groups."""
-        app_roles = defaultdict(lambda: {'level': float('-inf'), 'role': None, 'group_name': None, 'group_path': None})
-
         if current_user is None:
             current_user = AuthApiService.get_user_by_username(TokenInfo.get_username())
         current_user_is_dst_admin = AuthApiService.is_admin_of_app(current_user, EpicAppClientName.EPIC_CENTRE.value)
-        for group in user.get('groups', []):
-            level = group.get('level')
-            # EPIC.auth sends null for parent groups and groups without a numeric level
-            if level is None:
-                continue
-            path = group.get('path', '')
-            display_name = group.get('display_name', '')
-            top_path = path.split('/')[0]
-            app_name = GROUP_TO_APP_NAME_MAP.get(top_path)
-            if app_name:
-                if level > app_roles[app_name]['level']:
-                    app_roles[app_name] = {
-                        'level': level,
-                        'role': display_name,
-                        'group_name': group.get('name', ''),
-                        'group_path': path
-                    }
-
-        for app_name in GROUP_TO_APP_NAME_MAP.values():
-            if app_name not in app_roles:
-                app_roles[app_name] = {
-                    'level': None,
-                    'role': None,
-                    'group_name': None,
-                    'group_path': None
-                }
-
-        apps = [
-            {'name': app_name, 'role': role_info.get('role'),
-             'group_name': role_info.get('group_name'), 'group_path': role_info.get('group_path')}
-            for app_name, role_info in sorted(app_roles.items())
-        ]
+        role_groups = highest_role_groups(user.get('groups', []))
+        apps = []
+        for app_name in sorted(GROUP_TO_APP_NAME_MAP.values()):
+            group = role_groups.get(app_name, {})
+            apps.append({'name': app_name, 'role': group.get('display_name'),
+                         'group_name': group.get('name'), 'group_path': group.get('path')})
 
         filtered_apps = [
             app for app in apps
