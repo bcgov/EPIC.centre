@@ -79,13 +79,18 @@ export const RequestsTable = ({
     groupedRequests,
     SORT_TEXT,
     { orderBy: "requested", order: "asc" },
+    "new-requests",
   );
-  const { pageRows, firstPage, paginationProps } = useClientPaging(sorted);
+  const { pageRows, firstPage, paginationProps } = useClientPaging(
+    sorted,
+    "new-requests",
+  );
 
   const openUser = (user: UserRequests) => {
     navigate({
       to: "/request-access/auth/users/$username",
       params: { username: user.username ?? "" },
+      state: { authTab: "new-requests" },
     });
   };
 

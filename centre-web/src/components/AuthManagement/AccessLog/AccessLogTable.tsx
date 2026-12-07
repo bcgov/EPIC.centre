@@ -82,11 +82,16 @@ export const AccessLogTable = ({
   isLoading,
   isError,
 }: AccessLogTableProps) => {
-  const { sorted, orderBy, order, sort } = useTableSort(entries, SORT_TEXT, {
-    orderBy: "date",
-    order: "desc",
-  });
-  const { pageRows, firstPage, paginationProps } = useClientPaging(sorted);
+  const { sorted, orderBy, order, sort } = useTableSort(
+    entries,
+    SORT_TEXT,
+    { orderBy: "date", order: "desc" },
+    "access-log",
+  );
+  const { pageRows, firstPage, paginationProps } = useClientPaging(
+    sorted,
+    "access-log",
+  );
 
   let rows: ReactNode;
   if (isLoading) {

@@ -19,6 +19,7 @@ export default function UsersTableRow({ user }: Props) {
     navigate({
       to: "/request-access/auth/users/$username",
       params: { username: user.username },
+      state: { authTab: "all-users" },
     });
   };
 

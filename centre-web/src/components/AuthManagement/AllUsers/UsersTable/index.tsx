@@ -47,11 +47,16 @@ export const UsersTable = ({
   isError,
   searchText,
 }: UsersTableProps) => {
-  const { sorted, orderBy, order, sort } = useTableSort(users, SORT_TEXT, {
-    orderBy: "name",
-    order: "asc",
-  });
-  const { pageRows, firstPage, paginationProps } = useClientPaging(sorted);
+  const { sorted, orderBy, order, sort } = useTableSort(
+    users,
+    SORT_TEXT,
+    { orderBy: "name", order: "asc" },
+    "all-users",
+  );
+  const { pageRows, firstPage, paginationProps } = useClientPaging(
+    sorted,
+    "all-users",
+  );
 
   let rows: ReactNode;
   if (isLoading) {

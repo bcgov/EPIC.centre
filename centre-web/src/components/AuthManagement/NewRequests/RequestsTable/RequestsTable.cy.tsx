@@ -56,7 +56,8 @@ const shouldOpen = (router: ReturnType<typeof mountTable>, page: string) =>
   cy
     .wrap(router)
     .its("state.location.pathname")
-    .should((path) => expect(decodeURIComponent(path as string)).to.equal(page));
+    .should((path) => expect(decodeURIComponent(path as string)).to.equal(page))
+    .then(() => expect(router.state.location.state.authTab, "tab to go back to").to.equal("new-requests"));
 const heading = (label: string) => cy.contains("th", label).find("span").first();
 
 describe("RequestsTable", () => {

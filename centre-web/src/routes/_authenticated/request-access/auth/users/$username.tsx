@@ -1,5 +1,6 @@
 import { AuthPaper } from "@/components/AuthManagement/AuthPaper";
 import { UserAccess } from "@/components/AuthManagement/UserAccess";
+import { BackToAuthTable } from "@/components/AuthManagement/UserAccess/BackToAuthTable";
 import { PageContainer } from "@/components/Shared/PageGrid";
 import { Grid } from "@mui/material";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
@@ -24,6 +25,7 @@ function AuthRequestAccess() {
       <Grid container spacing={2}>
         <Grid item xs={12}>
           <AuthPaper>
+            <BackToAuthTable />
             <UserAccess />
           </AuthPaper>
         </Grid>

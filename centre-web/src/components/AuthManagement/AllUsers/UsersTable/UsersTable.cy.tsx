@@ -51,7 +51,8 @@ const shouldOpen = (router: ReturnType<typeof mountTable>, page: string) =>
   cy
     .wrap(router)
     .its("state.location.pathname")
-    .should((path) => expect(decodeURIComponent(path as string)).to.equal(page));
+    .should((path) => expect(decodeURIComponent(path as string)).to.equal(page))
+    .then(() => expect(router.state.location.state.authTab, "tab to go back to").to.equal("all-users"));
 const heading = (label: string) => cy.contains("th", label).find("span").first();
 
 describe("UsersTable", () => {
@@ -97,6 +98,19 @@ describe("UsersTable", () => {
 
     cy.contains("button", "Adams, Pat").click();
     shouldOpen(router, "/request-access/auth/users/guid2@idir");
+  });
+
+  it("keeps its sort and page for when the admin comes back", () => {
+    mountTable(MANY);
+    heading("Email").click();
+    cy.get('button[aria-label="Go to next page"]').click();
+    rows().should("have.length", 2);
+
+    cy.mount(<div>A user's page</div>);
+    mountTable(MANY);
+
+    cy.contains("th", "Email").should("have.attr", "aria-sort", "ascending");
+    rows().should("have.length", 2);
   });
 
   it("pages ten at a time, with 25 and 50 to choose from", () => {
