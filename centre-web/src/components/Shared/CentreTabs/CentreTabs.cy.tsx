@@ -31,6 +31,9 @@ const widths = () =>
 describe("CentreTabs", () => {
   it("keeps each label on one line, at the same width selected or not", () => {
     cy.mount(<Tabs />);
+    // Widths change once the theme's font has loaded, so measure after that
+    cy.get('[role="tab"]').should("be.visible");
+    cy.document().then((doc) => doc.fonts.ready);
 
     cy.get('[role="tab"]').each(($tab) => {
       expect(lineCount($tab[0]), $tab.text()).to.equal(1);
@@ -40,10 +43,7 @@ describe("CentreTabs", () => {
       cy.get('[role="tab"]').each(($tab) => {
         expect(lineCount($tab[0]), $tab.text()).to.equal(1);
       });
-      // Within a pixel: layout rounds to fractions of one
-      widths().should((after) => {
-        after.forEach((width, index) => expect(width).to.be.closeTo(before[index], 1));
-      });
+      widths().should("deep.equal", before);
     });
   });
 });
