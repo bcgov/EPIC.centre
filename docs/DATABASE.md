@@ -19,7 +19,7 @@ EPIC.centre uses PostgreSQL with SQLAlchemy models and Alembic migrations throug
 | `applications` | `Application` | EPIC application registry |
 | `user_applications` | `UserApplication` | Per-user application metadata, sort order, and bookmarks |
 | `access_requests` | `AccessRequests` | User access request status; `updated_by` names the admin who approved or denied it |
-| `access_audit` | `AccessAudit` | One row per access change made through Centre (approve, deny, grant, revoke, user update): who, to whom, when, and whether EPIC.auth applied it. Never updated or deleted |
+| `access_audit` | `AccessAudit` | One row per access change made through Centre (approve, deny, grant, revoke, user update): who, to whom, when, and whether EPIC.auth applied it. Never updated or deleted. Admins read it on the EPIC.auth page's Access Log tab |
 | `user_settings` | `UserSettings` | Per-user UI preferences |
 | `login_histories` | `EaoAnalytics` | Last login/launch timestamp by user and application |
 | `email_queue` | `EmailQueue` | Queued notification payloads |

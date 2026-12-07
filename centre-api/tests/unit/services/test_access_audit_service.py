@@ -8,6 +8,7 @@ import requests
 from sqlalchemy.exc import OperationalError
 
 from centre_api.enums.access_audit_action import AccessAuditAction
+from centre_api.enums.epic_app import EpicAdminGroupsPath, EpicAppName
 from centre_api.services.access_audit_service import AccessAuditService
 
 
@@ -110,3 +111,77 @@ class TestOnFailure:
                 raise ValueError('bug')
 
         mock_record.assert_not_called()
+
+
+class TestGetAll:
+    """Reading the access log."""
+
+    @pytest.fixture
+    def rows(self):
+        """Patch the table and EPIC.auth's user list; yields the mock of AccessAudit.get_all."""
+        row = SimpleNamespace(to_dict=lambda: {'id': 1, 'actor': 'Admin@IDIR', 'target_user': 'gone@idir'})
+        with (
+            patch('centre_api.services.access_audit_service.AccessAudit.get_all',
+                  return_value=[row]) as mock_get_all,
+            patch('centre_api.services.access_audit_service.AuthApiService.get_users',
+                  return_value=[{'username': 'ADMIN@idir', 'first_name': 'Jane', 'last_name': 'Smith'}]),
+        ):
+            yield mock_get_all
+
+    @staticmethod
+    def _signed_in_with(groups):
+        """Patch EPIC.auth's record of the signed-in admin."""
+        return patch('centre_api.services.access_audit_service.AuthApiService.get_user_by_username',
+                     return_value={'username': 'admin@idir', 'groups': groups})
+
+    def test_dst_admin_reads_every_row(self, caller, rows):
+        """A DST admin gets every row, unfiltered."""
+        with self._signed_in_with([{'path': EpicAdminGroupsPath.CENTRE.value}]):
+            assert [entry['id'] for entry in AccessAuditService.get_all()] == [1]
+
+        rows.assert_called_once_with()
+
+    def test_rows_carry_current_names(self, caller, rows):
+        """Each username gets the person's name, matched regardless of case; an unknown one gets none."""
+        with self._signed_in_with([{'path': EpicAdminGroupsPath.CENTRE.value}]):
+            [entry] = AccessAuditService.get_all()
+
+        assert entry['actor_name'] == 'Jane Smith'
+        assert entry['target_user_name'] is None
+
+    def test_log_is_shown_without_names_when_epic_auth_fails(self, caller, rows):
+        """If EPIC.auth can't list users, the rows still come back, by username."""
+        with (
+            self._signed_in_with([{'path': EpicAdminGroupsPath.CENTRE.value}]),
+            patch('centre_api.services.access_audit_service.AuthApiService.get_users',
+                  side_effect=requests.ConnectionError()),
+        ):
+            [entry] = AccessAuditService.get_all()
+
+        assert entry['actor'] == 'Admin@IDIR'
+        assert entry['actor_name'] is None
+
+    def test_empty_log_skips_the_user_list(self, caller, rows):
+        """With no rows to name, EPIC.auth's slow user list isn't fetched."""
+        rows.return_value = []
+        with (
+            self._signed_in_with([{'path': EpicAdminGroupsPath.CENTRE.value}]),
+            patch('centre_api.services.access_audit_service.AuthApiService.get_users') as mock_get_users,
+        ):
+            assert not AccessAuditService.get_all()
+
+        mock_get_users.assert_not_called()
+
+    def test_app_admin_reads_only_their_apps(self, caller, rows):
+        """An app admin gets only the apps they administer."""
+        with self._signed_in_with([{'path': EpicAdminGroupsPath.TRACK.value}]):
+            AccessAuditService.get_all()
+
+        rows.assert_called_once_with([EpicAppName.EPIC_TRACK.value])
+
+    def test_non_admin_is_refused(self, caller, rows):
+        """A caller who administers no app is refused before the table is read."""
+        with self._signed_in_with([]), pytest.raises(PermissionError):
+            AccessAuditService.get_all()
+
+        rows.assert_not_called()

@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""API tests for authorization on the user and analytics endpoints."""
+"""API tests for authorization on the user, analytics and access log endpoints."""
 from http import HTTPStatus
 from unittest.mock import patch
 
@@ -20,12 +20,14 @@ from flask import g
 
 from centre_api.auth import jwt
 from centre_api.enums.epic_app import EpicAdminGroupsPath, EpicAppName
+from centre_api.models.access_audit import AccessAudit
 from centre_api.models.eao_analytics import EaoAnalytics
 
 
 CALLER_CLAIMS = {'preferred_username': 'caller@idir', 'sub': 'caller-sub-guid', 'loginSource': 'idir'}
 NON_ADMIN = {'username': 'caller@idir', 'groups': []}
 DST_ADMIN = {'username': 'caller@idir', 'groups': [{'path': EpicAdminGroupsPath.CENTRE.value}]}
+TRACK_ADMIN = {'username': 'caller@idir', 'groups': [{'path': EpicAdminGroupsPath.TRACK.value}]}
 
 
 @pytest.fixture
@@ -157,3 +159,48 @@ class TestUsersAuthorization:
 
         assert response.status_code == HTTPStatus.FORBIDDEN
         mock_patch_user.assert_not_called()
+
+
+class TestAccessLogAuthorization:
+    """Who can read the access log, and which rows."""
+
+    @pytest.fixture
+    def log(self, session):
+        """Add a Track grant, a Compliance revoke and an account update; yields their ids by action."""
+        rows = {
+            'GRANT': AccessAudit(actor='admin@idir', action='GRANT', target_user='bob@idir',
+                                 app_name=EpicAppName.EPIC_TRACK.value, group_path='TRACK/USER', succeeded=True),
+            'REVOKE': AccessAudit(actor='admin@idir', action='REVOKE', target_user='bob@idir',
+                                  app_name=EpicAppName.EPIC_COMPLIANCE.value, group_path='COMPLIANCE', succeeded=True),
+            'UPDATE_USER': AccessAudit(actor='admin@idir', action='UPDATE_USER', target_user='bob@idir',
+                                       succeeded=True, detail='{"enabled": false}'),
+        }
+        session.add_all(rows.values())
+        session.commit()
+        with patch('centre_api.services.access_audit_service.AuthApiService.get_users', return_value=[]):
+            yield {action: row.id for action, row in rows.items()}
+
+    @patch('centre_api.services.access_audit_service.AuthApiService.get_user_by_username', return_value=NON_ADMIN)
+    def test_non_admin_cannot_read_the_log(self, _mock_get_user, client, caller_token, log):
+        """A caller who administers no app gets 403."""
+        response = client.get('/api/access-audit')
+
+        assert response.status_code == HTTPStatus.FORBIDDEN
+
+    @patch('centre_api.services.access_audit_service.AuthApiService.get_user_by_username', return_value=DST_ADMIN)
+    def test_dst_admin_sees_every_row(self, _mock_get_user, client, caller_token, log):
+        """A DST admin sees every app's rows and account updates."""
+        response = client.get('/api/access-audit')
+
+        assert response.status_code == HTTPStatus.OK
+        assert set(log.values()) <= {row['id'] for row in response.get_json()}
+
+    @patch('centre_api.services.access_audit_service.AuthApiService.get_user_by_username', return_value=TRACK_ADMIN)
+    def test_app_admin_sees_only_their_apps_rows(self, _mock_get_user, client, caller_token, log):
+        """A Track admin sees Track's rows, not another app's or account updates."""
+        response = client.get('/api/access-audit')
+
+        ids = {row['id'] for row in response.get_json()}
+        assert log['GRANT'] in ids
+        assert log['REVOKE'] not in ids
+        assert log['UPDATE_USER'] not in ids

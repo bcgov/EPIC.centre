@@ -4,7 +4,7 @@ from datetime import datetime
 from .db import db
 
 
-class AccessAudit(db.Model):  # pylint: disable=too-few-public-methods
+class AccessAudit(db.Model):
     """One access change: who made it, to whom, and whether EPIC.auth applied it."""
 
     __tablename__ = 'access_audit'
@@ -21,3 +21,26 @@ class AccessAudit(db.Model):  # pylint: disable=too-few-public-methods
     access_request_id = db.Column(db.Integer, db.ForeignKey('access_requests.id'), nullable=True, index=True)
     succeeded = db.Column(db.Boolean, nullable=False)
     detail = db.Column(db.Text, nullable=True)  # fields changed, or why EPIC.auth failed
+
+    @classmethod
+    def get_all(cls, app_names=None):
+        """Return rows newest first; given app_names, only those apps' rows."""
+        query = cls.query
+        if app_names is not None:
+            query = query.filter(cls.app_name.in_(app_names))
+        return query.order_by(cls.created_date.desc(), cls.id.desc()).all()
+
+    def to_dict(self):
+        """Convert the row to a dictionary; created_date is UTC."""
+        return {
+            'id': self.id,
+            'created_date': self.created_date.isoformat() if self.created_date else None,
+            'actor': self.actor,
+            'action': self.action,
+            'target_user': self.target_user,
+            'app_name': self.app_name,
+            'group_path': self.group_path,
+            'access_request_id': self.access_request_id,
+            'succeeded': self.succeeded,
+            'detail': self.detail,
+        }

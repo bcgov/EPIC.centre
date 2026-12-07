@@ -5,6 +5,7 @@ export const QUERY_KEY = Object.freeze({
   REQUEST_CATALOG: "request-catalog",
   USERS: "users",
   ACCESS_REQUESTS: "access-requests",
+  ACCESS_AUDIT: "access-audit",
   USER: "user",
   USER_SETTINGS: "user-settings",
   APPLICATION_URLS: "application-urls",

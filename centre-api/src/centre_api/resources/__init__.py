@@ -25,6 +25,7 @@ from http import HTTPStatus
 
 from flask import Blueprint
 
+from .access_audit import API as ACCESS_AUDIT_API
 from .access_requests import API as ACCESS_REQUESTS_API
 from .admin_config import API as ADMIN_CONFIG_API
 from .apihelper import Api
@@ -93,5 +94,6 @@ API.add_namespace(ADMIN_CONFIG_API)
 API.add_namespace(USER_APPLICATION_API)
 API.add_namespace(USERS_API)
 API.add_namespace(ACCESS_REQUESTS_API)
+API.add_namespace(ACCESS_AUDIT_API)
 API.add_namespace(USER_SETTINGS_API)
 API.add_namespace(EAO_ANALYTICS_API)
