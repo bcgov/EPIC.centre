@@ -161,6 +161,7 @@ See [DATABASE.md](DATABASE.md) for schema details. The active model-backed table
 - `applications`
 - `user_applications`
 - `access_requests`
+- `access_audit`
 - `user_settings`
 - `login_histories`
 - `email_queue`

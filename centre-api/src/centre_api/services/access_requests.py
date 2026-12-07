@@ -3,6 +3,7 @@ import os
 
 import requests
 
+from centre_api.enums.access_audit_action import AccessAuditAction
 from centre_api.enums.access_request_status import AccessRequestsStatusEnum
 from centre_api.enums.emai_queue_templates import EmailQueueTemplate
 from centre_api.enums.epic_app import APP_NAME_TO_CLIENT_NAME_MAP, EpicAppClientName
@@ -10,6 +11,7 @@ from centre_api.exceptions import BadRequestError, ResourceNotFoundError
 from centre_api.models.access_requests import AccessRequests as AccessRequestsModal
 from centre_api.models.db import session_scope
 from centre_api.models.email_queue import EmailQueue
+from centre_api.services.access_audit_service import AccessAuditService
 from centre_api.services.auth_api_service import AuthApiService
 from centre_api.services.user_service import UserService
 from centre_api.utils.token_info import TokenInfo
@@ -111,6 +113,12 @@ class AccessRequestsService:
         requester = cls._find_user(access_request.user_auth_guid)
         with session_scope() as session:
             cls._do_update_access_request(access_request, status, session)
+            access_request.updated_by = AccessAuditService.actor()
+            AccessAuditService.record(
+                AccessAuditAction.DENY,
+                (requester or {}).get('username') or access_request.user_auth_guid,
+                session=session, app_name=app_name, access_request_id=access_request.id,
+            )
             if requester is not None:
                 _queue_access_request_email(session, access_request.app, requester, status)
             session.commit()

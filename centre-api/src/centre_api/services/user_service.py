@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """user functions."""
+import json
 import os
 
 import requests
 
+from centre_api.enums.access_audit_action import AccessAuditAction
 from centre_api.enums.access_request_status import AccessRequestsStatusEnum
 from centre_api.enums.emai_queue_templates import EmailQueueTemplate
 from centre_api.enums.epic_app import (
@@ -24,10 +26,15 @@ from centre_api.exceptions import BadRequestError
 from centre_api.models.access_requests import AccessRequests as AccessRequestsModal
 from centre_api.models.db import session_scope
 from centre_api.models.email_queue import EmailQueue
+from centre_api.services.access_audit_service import AccessAuditService
 from centre_api.services.applications_service import highest_role_groups, is_hidden_in_centre
 from centre_api.services.auth_api_service import AuthApiService
 from centre_api.services.submit_api_service import SubmitApiService
 from centre_api.utils.token_info import TokenInfo
+
+
+# The fields EPIC.auth lets Centre change; only these go into the access audit
+USER_UPDATE_FIELDS = ('enabled', 'firstName', 'lastName')
 
 
 class UserService:
@@ -119,24 +126,33 @@ class UserService:
             access_data.get('access_request_id'), username, app_name
         )
 
-        response = AuthApiService.update_user_group(username, parent_group_name, group_name)
+        audit = {
+            'app_name': app_name,
+            'group_path': f'{parent_group_name}/{group_name}',
+            'access_request_id': access_request.id if access_request else None,
+        }
+        action = AccessAuditAction.APPROVE if access_request else AccessAuditAction.GRANT
+        with AccessAuditService.on_failure(action, username, **audit):
+            response = AuthApiService.update_user_group(username, parent_group_name, group_name)
         if app_name == EpicAppName.EPIC_SUBMIT.value:
             try:
                 # Get the user's email
                 user = AuthApiService.get_user_by_username(username)
-                full_group_name = f'{parent_group_name}/{group_name}'
-                SubmitApiService.create_staff_user(user.get('email_address'), full_group_name)
+                SubmitApiService.create_staff_user(user.get('email_address'), audit['group_path'])
             except requests.RequestException:
                 # Log error but don't fail as the main access is already granted
                 pass
 
         if access_request:
-            app = access_request.app
             with session_scope() as session:
                 access_request.status = AccessRequestsStatusEnum.APPROVED.value
+                access_request.updated_by = AccessAuditService.actor()
                 session.add(access_request)
-                _queue_access_granted_email(session, app, auth_user_response, access_data)
+                AccessAuditService.record(action, username, session=session, **audit)
+                _queue_access_granted_email(session, access_request.app, auth_user_response, access_data)
                 session.commit()
+        else:
+            AccessAuditService.record(action, username, **audit)
         return response
 
     @staticmethod
@@ -177,11 +193,14 @@ class UserService:
             raise BadRequestError(f'Invalid app_name: {app_name}')
 
         # Delete from app-specific parent group + all subgroups
-        response = AuthApiService.delete_user_group(
-            username,
-            group_name,
-            del_sub_group_mappings=True
-        )
+        audit = {'app_name': app_name, 'group_path': group_name}
+        with AccessAuditService.on_failure(AccessAuditAction.REVOKE, username, **audit):
+            response = AuthApiService.delete_user_group(
+                username,
+                group_name,
+                del_sub_group_mappings=True
+            )
+        AccessAuditService.record(AccessAuditAction.REVOKE, username, **audit)
 
         # Revoking EPIC.track access must also remove the user's EPIC.submit
         # staff work assignments. Submit keys these off the identity id, which
@@ -232,7 +251,12 @@ class UserService:
         if not AuthApiService.is_admin_of_app(current_user, EpicAppClientName.EPIC_CENTRE.value):
             raise PermissionError('User does not have permission to update user status.')
 
-        return AuthApiService.patch_user(username, patch_data)
+        detail = json.dumps({field: patch_data[field] for field in USER_UPDATE_FIELDS if field in patch_data},
+                            sort_keys=True)
+        with AccessAuditService.on_failure(AccessAuditAction.UPDATE_USER, username, detail=detail):
+            result = AuthApiService.patch_user(username, patch_data)
+        AccessAuditService.record(AccessAuditAction.UPDATE_USER, username, detail=detail)
+        return result
 
 
 def _queue_access_granted_email(session, app, auth_user_response, access_data):

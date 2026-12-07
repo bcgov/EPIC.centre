@@ -14,6 +14,7 @@
 
 """This exports all of the models and schemas used by the application."""
 
+from .access_audit import AccessAudit
 from .application_url import ApplicationUrl
 from .applications import Application
 from .db import db, ma, migrate

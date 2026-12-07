@@ -18,8 +18,12 @@ so service-layer unit tests that mock all I/O can run without a database or
 Keycloak. They shadow the heavier session fixtures in the root conftest for
 tests under ``tests/unit/services``.
 """
+from unittest.mock import patch
+
 import pytest
 from flask import Flask
+
+from centre_api.services.access_audit_service import AccessAuditService
 
 
 @pytest.fixture(scope='session')
@@ -54,3 +58,13 @@ def db():  # pylint: disable=invalid-name
 def cleanup_database():
     """Override the root cleanup fixture; nothing to clean without a DB."""
     yield
+
+
+@pytest.fixture
+def audit():
+    """Stand in for the audit table and the signed-in admin; yields the mock of AccessAuditService.record."""
+    with (
+        patch.object(AccessAuditService, 'record') as mock_record,
+        patch.object(AccessAuditService, 'actor', return_value='admin@idir'),
+    ):
+        yield mock_record
