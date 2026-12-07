@@ -1,21 +1,24 @@
 import {
+  Box,
   TableCell,
   TableCellProps,
   TableHead,
   TableHeadProps,
+  TableSortLabel,
 } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 import { BCDesignTokens } from "epic.theme";
+
+export type SortOrder = "asc" | "desc";
 
 export const CentreTableHeadCell = (props: TableCellProps) => {
   const { children, sx, ...rest } = props;
   return (
     <TableCell
       sx={{
-        color: BCDesignTokens.themeGray70,
+        color: BCDesignTokens.typographyColorSecondary,
         fontSize: BCDesignTokens.typographyFontSizeSmallBody,
-        "&:hover": {
-          color: BCDesignTokens.surfaceColorMenusHover,
-        },
+        fontWeight: 700,
         border: "none",
         padding: BCDesignTokens.layoutPaddingXsmall,
         ...sx,
@@ -24,6 +27,41 @@ export const CentreTableHeadCell = (props: TableCellProps) => {
     >
       {children}
     </TableCell>
+  );
+};
+
+type CentreSortableHeadCellProps<F extends string> = TableCellProps & {
+  field: F;
+  orderBy: F;
+  order: SortOrder;
+  onSort: (field: F) => void;
+};
+
+/** A column heading that sorts by its field; selecting the sorted column again reverses it. */
+export const CentreSortableHeadCell = <F extends string>({
+  field,
+  orderBy,
+  order,
+  onSort,
+  children,
+  ...rest
+}: CentreSortableHeadCellProps<F>) => {
+  const active = orderBy === field;
+  return (
+    <CentreTableHeadCell sortDirection={active ? order : false} {...rest}>
+      <TableSortLabel
+        active={active}
+        direction={active ? order : "asc"}
+        onClick={() => onSort(field)}
+      >
+        {children}
+        {active && (
+          <Box component="span" sx={visuallyHidden}>
+            {order === "desc" ? "sorted descending" : "sorted ascending"}
+          </Box>
+        )}
+      </TableSortLabel>
+    </CentreTableHeadCell>
   );
 };
 

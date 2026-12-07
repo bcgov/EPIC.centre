@@ -78,6 +78,7 @@ All API namespaces are registered under `/api/`.
 | `applications` | `GET /api/applications`, `GET /api/applications/request-catalog`, `POST /api/applications/{id}/access_request`, `GET /api/applications/{app_name}/access-levels` | Launchpad applications, request catalog, new access requests, app access levels |
 | `users` | `GET /api/users`, `GET/PATCH /api/users/username/{username}`, `PUT/DELETE /api/users/{username}/access` | User search, user detail, enable/disable, group assignment and revocation |
 | `access-requests` | `GET /api/access-requests`, `GET /api/access-requests/users/{guid}`, `PUT /api/access-requests/{id}` | Pending/completed access request review and status updates |
+| `access-audit` | `GET /api/access-audit` | Access changes made through Centre, newest first, with the people's current names from EPIC.auth; DST Admins see every row, app admins only their apps' rows |
 | `user-applications` | `PATCH /api/user-applications/bookmarks`, `PATCH /api/user-applications/sort-order` | Per-user bookmarks and launchpad ordering |
 | `user-settings` | `GET /api/user-settings`, `PUT /api/user-settings/card-positions`, `PUT /api/user-settings/settings` | Per-user UI preferences |
 | `eao-analytics` | `GET/POST /api/eao-analytics` | Records app launch/login timestamps in `login_histories` |

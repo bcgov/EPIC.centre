@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { Box, Grid, Paper, Typography } from "@mui/material";
 
+import { AccessLog } from "@/components/AuthManagement/AccessLog";
 import { AllUsers } from "@/components/AuthManagement/AllUsers";
 import { NewRequests } from "@/components/AuthManagement/NewRequests";
 import {
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/request-access/auth/")({
 
 function AuthRequestAccess() {
   const { isAdmin } = useCurrentUser();
-  const TAB_HASHES = ["new-requests", "all-users"] as const;
+  const TAB_HASHES = ["new-requests", "all-users", "access-log"] as const;
 
   function getTabIndexFromHash(hash: string): number {
     const cleanHash = hash.replace("#", "");
@@ -69,8 +70,9 @@ function AuthRequestAccess() {
                   onChange={handleTabChange}
                   TabIndicatorProps={{ sx: { display: "none" } }}
                 >
-                  <CentreTab label="New Access Requests" sx={{ width: 205 }} />
-                  <CentreTab label="All Users" sx={{ width: 105 }} />
+                  <CentreTab label="New Access Requests" />
+                  <CentreTab label="All Users" />
+                  <CentreTab label="Access Log" />
                 </CentreTabs>
 
                 <CentreTabPanel value={tabIndex} index={0}>
@@ -78,6 +80,9 @@ function AuthRequestAccess() {
                 </CentreTabPanel>
                 <CentreTabPanel value={tabIndex} index={1}>
                   <AllUsers />
+                </CentreTabPanel>
+                <CentreTabPanel value={tabIndex} index={2}>
+                  <AccessLog />
                 </CentreTabPanel>
               </Box>
             </Box>

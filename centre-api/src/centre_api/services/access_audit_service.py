@@ -6,8 +6,10 @@ from flask import current_app
 from sqlalchemy.exc import SQLAlchemyError
 
 from centre_api.enums.access_audit_action import AccessAuditAction
+from centre_api.enums.epic_app import EpicAppClientName
 from centre_api.models import db
 from centre_api.models.access_audit import AccessAudit
+from centre_api.services.auth_api_service import AuthApiService
 from centre_api.utils.token_info import TokenInfo
 
 
@@ -18,6 +20,45 @@ class AccessAuditService:
     def actor() -> str:
         """Return the signed-in admin's username, which audit records and updated_by name."""
         return TokenInfo.get_username() or TokenInfo.get_id() or 'unknown'
+
+    @classmethod
+    def get_all(cls) -> list[dict]:
+        """Return the rows the signed-in admin may see, newest first, with the admin's and user's names.
+
+        DST Admins see every row. App admins see their apps' rows, which leaves out account updates:
+        those apply to every app.
+        """
+        current_user = AuthApiService.get_user_by_username(TokenInfo.get_username())
+        if not AuthApiService.is_admin(current_user):
+            raise PermissionError('User does not have permission to view the access log.')
+        if AuthApiService.is_admin_of_app(current_user, EpicAppClientName.EPIC_CENTRE.value):
+            rows = AccessAudit.get_all()
+        else:
+            rows = AccessAudit.get_all(AuthApiService.get_administered_apps(current_user))
+        entries = [row.to_dict() for row in rows]
+        names = cls._names() if entries else {}
+        for entry in entries:
+            entry['actor_name'] = names.get((entry['actor'] or '').lower())
+            entry['target_user_name'] = names.get((entry['target_user'] or '').lower())
+        return entries
+
+    @staticmethod
+    def _names() -> dict:
+        """Map each lowercase username to the person's current name, e.g. 'Jane Smith'.
+
+        Rows keep only usernames, which for IDIR are '<guid>@idir'. Without EPIC.auth the log is
+        still shown, by username.
+        """
+        try:
+            users = AuthApiService.get_users(include_groups=False)
+        except requests.RequestException:
+            return {}  # get_users has logged why
+        names = {}
+        for user in users:
+            name = ' '.join(part for part in (user.get('first_name'), user.get('last_name')) if part)
+            if user.get('username') and name:
+                names[user['username'].lower()] = name
+        return names
 
     @classmethod
     def record(cls, action: AccessAuditAction, target_user: str, session=None, **fields) -> AccessAudit:
