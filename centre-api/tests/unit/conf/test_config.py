@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """Tests for the configuration module."""
+import logging
 import os
 import subprocess
 import sys
 
+from centre_api import create_app
 from centre_api.config import _mask_password
 
 
@@ -52,3 +54,18 @@ class TestConnectionStringLogging:
     def test_empty_password_leaves_connection_string_unchanged(self):
         """An empty password leaves the string unchanged."""
         assert _mask_password('postgresql://app:@db-host:5432/centre', '') == 'postgresql://app:@db-host:5432/centre'
+
+
+class TestAppLogging:
+    """The app's own logger."""
+
+    def test_production_app_logs_at_info(self, monkeypatch):
+        """The access audit logs each change at INFO, which Flask's default of WARNING would drop."""
+        # Keeps create_app from fetching real JWKS, as in CI
+        monkeypatch.setenv('FLASK_ENV', 'testing')
+        # Loggers are shared by name, and the debug-mode test app has already set this one to DEBUG
+        monkeypatch.setattr(logging.getLogger('centre_api'), 'level', logging.NOTSET)
+
+        app = create_app(run_mode='production')
+
+        assert app.logger.level == logging.INFO

@@ -62,14 +62,19 @@ class TestRecord:
         db_session.rollback.assert_called_once()
         assert 'Could not save the access audit record' in caplog.text
 
-    def test_every_change_is_logged_with_the_admin(self, app, caller, db_session, caplog):
+    @pytest.mark.parametrize('succeeded, level', [(True, logging.INFO), (False, logging.WARNING)])
+    def test_every_change_is_logged_with_the_admin(  # pylint: disable=too-many-arguments
+            self, app, caller, db_session, caplog, succeeded, level):
         """The log line carries the record, so it survives even if the row can't be saved."""
         caplog.set_level(logging.INFO, logger=app.logger.name)
 
-        AccessAuditService.record(AccessAuditAction.DENY, 'bob@idir', app_name='epic_track', access_request_id=3)
+        AccessAuditService.record(AccessAuditAction.DENY, 'bob@idir', succeeded=succeeded, app_name='epic_track',
+                                  access_request_id=3)
 
-        assert ('Access audit: admin@idir DENY bob@idir app=epic_track group=None request=3 succeeded=True'
-                in caplog.text)
+        [line] = [record for record in caplog.records if record.getMessage().startswith('Access audit:')]
+        assert line.levelno == level
+        assert line.getMessage().startswith(
+            f'Access audit: admin@idir DENY bob@idir app=epic_track group=None request=3 succeeded={succeeded}')
 
     def test_admin_without_a_username_is_recorded_by_id(self, caller, db_session):
         """Admin without a username is recorded by id."""

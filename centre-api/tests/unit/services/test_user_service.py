@@ -629,6 +629,14 @@ class TestAccessAudit:
 
         audit.assert_called_once_with(AccessAuditAction.UPDATE_USER, 'someone@idir', detail='{"enabled": false}')
 
+    def test_only_fields_epic_auth_accepts_are_recorded(self, audit, dst_admin):
+        """Anything else in the request body stays out of the log and the table."""
+        UserService.update_user_status('someone@idir',
+                                       {'enabled': True, 'firstName': 'Sam', 'email': 'sam@example.com'})
+
+        audit.assert_called_once_with(AccessAuditAction.UPDATE_USER, 'someone@idir',
+                                      detail='{"enabled": true, "firstName": "Sam"}')
+
     def test_failed_user_update_records_the_fields_and_the_reason(self, audit, dst_admin):
         """A user update EPIC.auth can't make keeps the fields sent alongside why it failed."""
         dst_admin.side_effect = requests.ConnectionError()

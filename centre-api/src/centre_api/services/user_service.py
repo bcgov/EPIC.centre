@@ -34,6 +34,10 @@ from centre_api.services.submit_api_service import SubmitApiService
 from centre_api.utils.token_info import TokenInfo
 
 
+# The fields EPIC.auth lets Centre change; only these go into the access audit
+USER_UPDATE_FIELDS = ('enabled', 'firstName', 'lastName')
+
+
 class UserService:
     """Service for handling user-related operations."""
 
@@ -276,7 +280,8 @@ class UserService:
         if not AuthApiService.is_admin_of_app(current_user, EpicAppClientName.EPIC_CENTRE.value):
             raise PermissionError('User does not have permission to update user status.')
 
-        detail = json.dumps(patch_data, sort_keys=True)
+        detail = json.dumps({field: patch_data[field] for field in USER_UPDATE_FIELDS if field in patch_data},
+                            sort_keys=True)
         with AccessAuditService.on_failure(AccessAuditAction.UPDATE_USER, username, detail=detail):
             result = AuthApiService.patch_user(username, patch_data)
         AccessAuditService.record(AccessAuditAction.UPDATE_USER, username, detail=detail)
