@@ -1,11 +1,16 @@
 import {
   Box,
+  LinearProgress,
+  Stack,
   TableCell,
   TableCellProps,
   TableHead,
   TableHeadProps,
+  TableRow,
+  TableRowProps,
   TableSortLabel,
 } from "@mui/material";
+import { MouseEvent, ReactNode } from "react";
 import { visuallyHidden } from "@mui/utils";
 import { BCDesignTokens } from "epic.theme";
 
@@ -109,3 +114,56 @@ export const CentreTableHead = (props: TableHeadProps) => {
     </TableHead>
   );
 };
+
+/** One row across the table for a loading, error or empty message. */
+export const CentreTableMessageRow = ({
+  colSpan,
+  loading = false,
+  children,
+}: {
+  colSpan: number;
+  loading?: boolean;
+  children?: ReactNode;
+}) => (
+  <TableRow>
+    <CentreTableCell colSpan={colSpan} align="center">
+      {loading ? (
+        <Stack direction="column" alignItems="center">
+          Loading...
+          <LinearProgress sx={{ width: "100%" }} />
+        </Stack>
+      ) : (
+        children
+      )}
+    </CentreTableCell>
+  </TableRow>
+);
+
+/**
+ * A row that opens something when clicked anywhere. Give it a link or button too: a row can't
+ * take keyboard focus.
+ */
+export const CentreClickableRow = ({
+  onOpen,
+  sx,
+  children,
+  ...rest
+}: TableRowProps & { onOpen: () => void }) => (
+  <TableRow
+    onClick={(event: MouseEvent<HTMLTableRowElement>) => {
+      // The link or button handles its own click
+      if ((event.target as HTMLElement).closest("a, button")) return;
+      onOpen();
+    }}
+    sx={{
+      cursor: "pointer",
+      "&:hover > td": {
+        backgroundColor: BCDesignTokens.surfaceColorBackgroundLightBlue,
+      },
+      ...sx,
+    }}
+    {...rest}
+  >
+    {children}
+  </TableRow>
+);

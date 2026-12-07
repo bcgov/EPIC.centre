@@ -21,7 +21,6 @@ export const NewRequests = () => {
           requests={requests}
           isLoading={isLoading}
           isError={isError}
-          searchText=""
         />
       </Grid>
     </Grid>

@@ -171,6 +171,18 @@ describe("AccessLog", () => {
     cy.get("tbody tr").should("have.length", 2);
   });
 
+  it("keeps its search for when the admin comes back", () => {
+    mountLog({ statusCode: 200, body: ENTRIES });
+    search().type("dana");
+    rows().should("have.length", 1);
+
+    cy.mount(<div>Another tab</div>);
+    mountLog({ statusCode: 200, body: ENTRIES });
+
+    search().should("have.value", "dana");
+    rows().should("have.length", 1);
+  });
+
   it("filters by application, which leaves out account updates", () => {
     mountLog({ statusCode: 200, body: ENTRIES });
 

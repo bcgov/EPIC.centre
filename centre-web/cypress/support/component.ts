@@ -21,6 +21,7 @@ import './commands'
 
 import { mount } from 'cypress/react18'
 import '@cypress/code-coverage/support'
+import { forgetRememberedState } from '@/hooks/useRememberedState'
 
 // Augment the Cypress namespace to include type definitions for
 // your custom command.
@@ -36,6 +37,9 @@ declare global {
 }
 
 Cypress.Commands.add('mount', mount)
+
+// Specs share one page, so a table's remembered search or sort would carry into the next test
+beforeEach(() => forgetRememberedState())
 
 // Example use:
 // cy.mount(<MyComponent />)

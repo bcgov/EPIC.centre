@@ -4,6 +4,7 @@ import { Box, Grid, Paper, Typography } from "@mui/material";
 
 import { AccessLog } from "@/components/AuthManagement/AccessLog";
 import { AllUsers } from "@/components/AuthManagement/AllUsers";
+import { AUTH_TABS } from "@/components/AuthManagement/authTabs";
 import { NewRequests } from "@/components/AuthManagement/NewRequests";
 import {
   CentreTab,
@@ -20,11 +21,9 @@ export const Route = createFileRoute("/_authenticated/request-access/auth/")({
 
 function AuthRequestAccess() {
   const { isAdmin } = useCurrentUser();
-  const TAB_HASHES = ["new-requests", "all-users", "access-log"] as const;
-
   function getTabIndexFromHash(hash: string): number {
     const cleanHash = hash.replace("#", "");
-    const idx = TAB_HASHES.indexOf(cleanHash as (typeof TAB_HASHES)[number]);
+    const idx = AUTH_TABS.findIndex((tab) => tab.hash === cleanHash);
     return idx === -1 ? 0 : idx;
   }
 
@@ -39,7 +38,7 @@ function AuthRequestAccess() {
 
   const handleTabChange = (_: React.SyntheticEvent, newValue: number) => {
     setTabIndex(newValue);
-    window.location.hash = TAB_HASHES[newValue];
+    window.location.hash = AUTH_TABS[newValue].hash;
   };
 
   return (
@@ -70,9 +69,9 @@ function AuthRequestAccess() {
                   onChange={handleTabChange}
                   TabIndicatorProps={{ sx: { display: "none" } }}
                 >
-                  <CentreTab label="New Access Requests" />
-                  <CentreTab label="All Users" />
-                  <CentreTab label="Access Log" />
+                  {AUTH_TABS.map((tab) => (
+                    <CentreTab key={tab.hash} label={tab.label} />
+                  ))}
                 </CentreTabs>
 
                 <CentreTabPanel value={tabIndex} index={0}>

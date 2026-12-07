@@ -8,12 +8,13 @@ import {
   TextField,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   dropdownInputSx,
   dropdownLabelSx,
 } from "@/components/Shared/filterDropdownStyles";
 import { useAccessAudit } from "@/hooks/api/useAccessAudit";
+import { useRememberedState } from "@/hooks/useRememberedState";
 import { AccessAuditAction } from "@/models/AccessAudit";
 import { ALL_USERS_FILTER_APP_NAMES } from "@/models/EpicApp";
 import { getAppChipTitle } from "../utils";
@@ -26,9 +27,9 @@ const DROPDOWN_MIN_WIDTH = 220;
 /** The access changes made through Centre that the signed-in admin may see, newest first. */
 export const AccessLog = () => {
   const { data: entries = [], isLoading, isError } = useAccessAudit();
-  const [search, setSearch] = useState("");
-  const [appName, setAppName] = useState(ALL_VALUE);
-  const [action, setAction] = useState(ALL_VALUE);
+  const [search, setSearch] = useRememberedState("access-log.search", "");
+  const [appName, setAppName] = useRememberedState("access-log.app", ALL_VALUE);
+  const [action, setAction] = useRememberedState("access-log.action", ALL_VALUE);
 
   const filteredEntries = useMemo(() => {
     const term = search.trim().toLowerCase();

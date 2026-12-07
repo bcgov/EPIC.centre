@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CancelIcon from "@mui/icons-material/Cancel";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { UsersTable } from "./UsersTable";
 import { useCurrentUser } from "@/contexts/UserContext";
 import {
@@ -20,6 +20,7 @@ import {
   dropdownLabelSx,
 } from "@/components/Shared/filterDropdownStyles";
 import { useGetUsers } from "@/hooks/api/useUsers";
+import { useRememberedState } from "@/hooks/useRememberedState";
 import { CentreUserListItem } from "@/models/CentreUser";
 import { ALL_USERS_FILTER_APP_NAMES } from "@/models/EpicApp";
 import { getAppChipTitle } from "../utils";
@@ -50,12 +51,16 @@ function matchesSearch(user: CentreUserListItem, search: string): boolean {
 
 export const AllUsers = () => {
   const { isDstAdmin } = useCurrentUser();
-  const [searchText, setSearchText] = useState("");
-  const [selectedAppName, setSelectedAppName] = useState<string>(ALL_VALUE);
+  // Kept for when the admin comes back from a user's page
+  const [searchText, setSearchText] = useRememberedState("all-users.searchText", "");
+  const [selectedAppName, setSelectedAppName] = useRememberedState<string>(
+    "all-users.app",
+    ALL_VALUE,
+  );
   const [selectedAccessLevelGroupPath, setSelectedAccessLevelGroupPath] =
-    useState<string>(ALL_VALUE);
+    useRememberedState<string>("all-users.accessLevel", ALL_VALUE);
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useRememberedState("all-users.search", "");
   // Groups are slow in EPIC.auth, so only fetch them to filter by app
   const {
     data: users = [],
@@ -80,7 +85,7 @@ export const AllUsers = () => {
     if (accessLevels.length === 1) {
       setSelectedAccessLevelGroupPath(accessLevels[0].group_path);
     }
-  }, [selectedAppName, accessLevels]);
+  }, [selectedAppName, accessLevels, setSelectedAccessLevelGroupPath]);
 
   // Search and filters run on the loaded list, so searching makes no request
   const filteredUsers = useMemo(() => {

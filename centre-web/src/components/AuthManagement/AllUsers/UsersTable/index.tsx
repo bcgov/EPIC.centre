@@ -1,35 +1,38 @@
-import { Box, Table, TableContainer, TablePagination } from "@mui/material";
-import UsersTableHead from "./TableHead";
-import React, { useMemo, useState } from "react";
-import { UsersTableBody } from "./TableBody";
+import {
+  Box,
+  Table,
+  TableBody,
+  TableContainer,
+  TablePagination,
+  TableRow,
+} from "@mui/material";
+import { ReactNode } from "react";
+import {
+  CentreSortableHeadCell,
+  CentreTableHead,
+  CentreTableMessageRow,
+} from "@/components/Shared/CentreTable";
+import {
+  useClientPaging,
+  useTableSort,
+} from "@/components/Shared/CentreTable/hooks";
 import { CentreUserListItem } from "@/models/CentreUser";
+import { accountStatus, lastFirstName } from "../../utils";
+import UsersTableRow from "./TableRow";
 
-import type { SortField, SortOrder } from "./TableHead";
+type SortField = "name" | "email" | "status";
 
-function getSortValue(user: CentreUserListItem, orderBy: SortField): string {
-  return orderBy === "name"
-    ? `${user.last_name ?? ""}, ${user.first_name ?? ""}`.toLowerCase()
-    : user.username ?? "";
-}
+const COLUMNS: { field: SortField; label: string; width: string }[] = [
+  { field: "name", label: "User Name", width: "40%" },
+  { field: "email", label: "Email", width: "45%" },
+  { field: "status", label: "Status", width: "15%" },
+];
 
-function descendingComparator(
-  a: CentreUserListItem,
-  b: CentreUserListItem,
-  orderBy: SortField,
-): number {
-  const aVal = getSortValue(a, orderBy);
-  const bVal = getSortValue(b, orderBy);
-  return bVal.localeCompare(aVal);
-}
-
-function getComparator(
-  order: SortOrder,
-  orderBy: SortField,
-): (a: CentreUserListItem, b: CentreUserListItem) => number {
-  return order === "desc"
-    ? (a, b) => descendingComparator(a, b, orderBy)
-    : (a, b) => -descendingComparator(a, b, orderBy);
-}
+const SORT_TEXT: Record<SortField, (user: CentreUserListItem) => string> = {
+  name: (user) => lastFirstName(user),
+  email: (user) => user.email ?? "",
+  status: accountStatus,
+};
 
 type UsersTableProps = {
   users: Array<CentreUserListItem>;
@@ -44,71 +47,65 @@ export const UsersTable = ({
   isError,
   searchText,
 }: UsersTableProps) => {
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [orderBy, setOrderBy] = useState<SortField>("name");
-  const [order, setOrder] = useState<SortOrder>("asc");
-
-  const handleRequestSort = (_event: React.MouseEvent<unknown>, field: SortField) => {
-    const isAsc = orderBy === field && order === "asc";
-    setOrder(isAsc ? "desc" : "asc");
-    setOrderBy(field);
-    setPage(0);
-  };
-
-  const sortedUsers = useMemo(
-    () => [...users].sort(getComparator(order, orderBy)),
-    [users, orderBy, order],
+  const { sorted, orderBy, order, sort } = useTableSort(
+    users,
+    SORT_TEXT,
+    { orderBy: "name", order: "asc" },
+    "all-users",
+  );
+  const { pageRows, firstPage, paginationProps } = useClientPaging(
+    sorted,
+    "all-users",
   );
 
-  // A search or filter can shrink the list below the current page
-  const lastPage = Math.max(0, Math.ceil(sortedUsers.length / rowsPerPage) - 1);
-  const currentPage = Math.min(page, lastPage);
-
-  // Paginate users client-side
-  const paginatedUsers = sortedUsers.slice(
-    currentPage * rowsPerPage,
-    currentPage * rowsPerPage + rowsPerPage,
-  );
-
-  const handleChangePage = (_event: unknown, newPage: number) => {
-    setPage(newPage);
-  };
-
-  const handleChangeRowsPerPage = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    setRowsPerPage(Number.parseInt(event.target.value, 10));
-    setPage(0);
-  };
+  let rows: ReactNode;
+  if (isLoading) {
+    rows = <CentreTableMessageRow colSpan={COLUMNS.length} loading />;
+  } else if (isError) {
+    rows = (
+      <CentreTableMessageRow colSpan={COLUMNS.length}>
+        Error loading users
+      </CentreTableMessageRow>
+    );
+  } else if (users.length === 0) {
+    rows = (
+      <CentreTableMessageRow colSpan={COLUMNS.length}>
+        {searchText
+          ? `No users found matching "${searchText}"`
+          : "No users found"}
+      </CentreTableMessageRow>
+    );
+  } else {
+    rows = pageRows.map((user) => <UsersTableRow key={user.id} user={user} />);
+  }
 
   return (
     <Box>
       <TableContainer>
-        <Table>
-          <UsersTableHead
-            orderBy={orderBy}
-            order={order}
-            onRequestSort={handleRequestSort}
-          />
-          <UsersTableBody
-            users={paginatedUsers}
-            isLoading={isLoading}
-            isError={isError}
-            rowsPerPage={rowsPerPage}
-            searchText={searchText}
-          />
+        <Table sx={{ tableLayout: "fixed" }}>
+          <CentreTableHead>
+            <TableRow>
+              {COLUMNS.map(({ field, label, width }) => (
+                <CentreSortableHeadCell
+                  key={field}
+                  field={field}
+                  orderBy={orderBy}
+                  order={order}
+                  onSort={(next) => {
+                    sort(next);
+                    firstPage();
+                  }}
+                  sx={{ width }}
+                >
+                  {label}
+                </CentreSortableHeadCell>
+              ))}
+            </TableRow>
+          </CentreTableHead>
+          <TableBody>{rows}</TableBody>
         </Table>
       </TableContainer>
-      <TablePagination
-        rowsPerPageOptions={[5, 10, 25]}
-        component="div"
-        count={sortedUsers.length}
-        rowsPerPage={rowsPerPage}
-        page={currentPage}
-        onPageChange={handleChangePage}
-        onRowsPerPageChange={handleChangeRowsPerPage}
-      />
+      <TablePagination {...paginationProps} />
     </Box>
   );
 };

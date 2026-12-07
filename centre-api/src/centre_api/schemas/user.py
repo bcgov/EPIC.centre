@@ -20,6 +20,8 @@ class UserListItemSchema(Schema):
     first_name = fields.Str(allow_none=True)
     last_name = fields.Str(allow_none=True)
     username = fields.Str()
+    email = fields.Str(attribute='email_address', allow_none=True)
+    enabled = fields.Bool()
     apps = fields.List(fields.Nested(UserListAppSchema))
     group_paths = fields.List(fields.Str())
 

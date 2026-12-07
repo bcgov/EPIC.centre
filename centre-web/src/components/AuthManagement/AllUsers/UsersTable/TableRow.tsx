@@ -1,36 +1,49 @@
+import { GreenBadge, GreyBadge } from "@/components/Shared/Badges";
 import { CentreLink } from "@/components/Shared/CentreLink";
-import { CentreTableCell } from "@/components/Shared/CentreTable";
+import {
+  CentreClickableRow,
+  CentreTableCell,
+} from "@/components/Shared/CentreTable";
 import { CentreUserListItem } from "@/models/CentreUser";
-import { TableRow } from "@mui/material";
 import { useNavigate } from "@tanstack/react-router";
+import { accountStatus, lastFirstName } from "../../utils";
 
 type Props = {
   readonly user: CentreUserListItem;
 };
+
 export default function UsersTableRow({ user }: Props) {
   const navigate = useNavigate();
+  const status = accountStatus(user);
 
-  const handleEditAccess = () => {
+  const openUser = () => {
     navigate({
       to: "/request-access/auth/users/$username",
       params: { username: user.username },
+      state: { authTab: "all-users" },
     });
   };
 
   return (
-    <TableRow>
+    <CentreClickableRow onOpen={openUser}>
       <CentreTableCell>
-        {/* Clickable, but styled as plain text */}
         <CentreLink
-          onClick={handleEditAccess}
-          sx={{ color: "inherit", "&:hover": { textDecoration: "none" } }}
+          component="button"
+          type="button"
+          onClick={openUser}
+          sx={{ font: "inherit", textAlign: "left" }}
         >
-          {`${user.last_name ?? ""}, ${user.first_name ?? ""}`}
+          {lastFirstName(user)}
         </CentreLink>
       </CentreTableCell>
-      <CentreTableCell>
-        <CentreLink onClick={handleEditAccess}>View/Edit Access</CentreLink>
+      <CentreTableCell sx={{ wordBreak: "break-word" }}>
+        {user.email || "--"}
       </CentreTableCell>
-    </TableRow>
+      <CentreTableCell>
+        {status === "" && "--"}
+        {status === "Active" && <GreenBadge label="Active" />}
+        {status === "Inactive" && <GreyBadge label="Inactive" />}
+      </CentreTableCell>
+    </CentreClickableRow>
   );
 }
