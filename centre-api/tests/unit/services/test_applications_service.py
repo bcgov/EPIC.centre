@@ -173,9 +173,9 @@ class TestAccessLevelLookups:
 
     @pytest.mark.parametrize('method', ['get_all', 'get_request_catalog'])
     def test_groups_without_a_level_are_skipped(self, lookup_mocks, method):
-        """A parent group or one with no numeric level (null from EPIC.auth) gives no role."""
+        """A role group with no numeric level (null from EPIC.auth) gives no role."""
         lookup_mocks.get_user.return_value = {'groups': [
-            {'path': 'TRACK', 'level': None, 'display_name': None},
+            {'path': 'TRACK/LEGACY', 'level': None, 'display_name': 'Legacy'},
             {'path': 'TRACK/USER', 'level': 1, 'display_name': 'User'},
         ]}
 
