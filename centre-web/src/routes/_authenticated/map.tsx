@@ -5,6 +5,7 @@ import { useAuth } from "react-oidc-context";
 import MapWidgetRemote from "@/components/Map/MapWidgetRemote";
 import PageNotFound from "@/components/Shared/PageNotFound";
 import { useCurrentUser } from "@/contexts/UserContext";
+import { useLockPageScroll } from "@/hooks/useLockPageScroll";
 import { AppConfig } from "@/utils/config";
 
 export const Route = createFileRoute("/_authenticated/map")({
@@ -14,6 +15,9 @@ export const Route = createFileRoute("/_authenticated/map")({
 function MapPage() {
   const { user } = useAuth();
   const { canViewMap } = useCurrentUser();
+
+  // The map fills the screen below the app bar; the footer stays out of reach.
+  useLockPageScroll(AppConfig.mapEnabled && canViewMap);
 
   const getAccessToken = useCallback(async () => {
     const token = user?.access_token;
