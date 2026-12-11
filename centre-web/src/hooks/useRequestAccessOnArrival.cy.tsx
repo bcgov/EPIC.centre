@@ -1,9 +1,11 @@
 import { ThemeProvider } from "@mui/material";
+import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { User } from "oidc-client-ts";
 import { AuthProvider, useAuth } from "react-oidc-context";
 import SnackBarProvider from "@/components/Shared/Snackbar/SnackBarProvider";
-import { UserProvider } from "@/contexts/UserContext";
+import { UserProvider, useCurrentUser } from "@/contexts/UserContext";
+import { useGetRequestCatalogApplications } from "@/hooks/api/useApplications";
 import { RequestAccessCatalog, RequestAccessStatus } from "@/models/EpicApp";
 import { theme } from "@/styles/theme";
 import { OidcConfig } from "@/utils/config";
@@ -17,6 +19,14 @@ function SignedIn({ children }: { children: JSX.Element }) {
 function Page({ appName, onHandled }: { appName?: string; onHandled: () => void }) {
   useRequestAccessOnArrival(appName, onHandled);
   return <p>Request Access</p>;
+}
+
+// StrictMode runs effects twice only on mount, so mount once the data is
+// cached, as when the user has already been on the page
+function WhenLoaded({ children }: { children: JSX.Element }) {
+  const { data } = useGetRequestCatalogApplications();
+  const { isLoading } = useCurrentUser();
+  return data && !isLoading ? children : null;
 }
 
 const signIn = () => {
@@ -40,6 +50,7 @@ const mount = ({
   status = RequestAccessStatus.NOT_REQUESTED,
   groups = [] as object[],
   create = { statusCode: 200, body: {} } as object,
+  strict = false,
 } = {}) => {
   signIn();
   cy.intercept("GET", "**/api/users/username/*", { statusCode: 200, body: { username: "pat@idir", groups } });
@@ -50,13 +61,20 @@ const mount = ({
   cy.intercept("GET", "**/api/applications/request-catalog", { statusCode: 200, body: [engage(status)] }).as("catalog");
   cy.intercept("POST", "**/api/applications/7/access_request", create).as("create");
   const onHandled = cy.stub().as("onHandled");
+  const page = <Page appName={appName ?? undefined} onHandled={onHandled} />;
   cy.mount(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={theme}>
         <AuthProvider {...OidcConfig}>
           <SignedIn>
             <UserProvider>
-              <Page appName={appName ?? undefined} onHandled={onHandled} />
+              {strict ? (
+                <WhenLoaded>
+                  <StrictMode>{page}</StrictMode>
+                </WhenLoaded>
+              ) : (
+                page
+              )}
             </UserProvider>
           </SignedIn>
         </AuthProvider>
@@ -76,6 +94,14 @@ describe("useRequestAccessOnArrival", () => {
     cy.contains("Your request for EPIC.engage has been sent.").should("be.visible");
     requestsFiled().should("have.length", 1);
     cy.get("@onHandled").should("have.been.calledOnce");
+  });
+
+  it("files one request when StrictMode runs the effect twice", () => {
+    mount({ strict: true });
+
+    cy.contains("Your request for EPIC.engage has been sent.").should("be.visible");
+    cy.get("@onHandled").should("have.been.calledOnce");
+    requestsFiled().should("have.length", 1);
   });
 
   it("doesn't file a second request while one is pending", () => {
