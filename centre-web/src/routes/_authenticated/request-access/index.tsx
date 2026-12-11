@@ -3,11 +3,20 @@ import { List as RequestAccessTileList } from "@/components/RequestAccessTile/Li
 import { LoadError } from "@/components/Shared/LoadError";
 import { PageContainer } from "@/components/Shared/PageGrid";
 import { useGetRequestCatalogApplications } from "@/hooks/api/useApplications";
+import { useRequestAccessOnArrival } from "@/hooks/useRequestAccessOnArrival";
 import { useCurrentUser } from "@/contexts/UserContext";
 import { Box, Grid, Typography } from "@mui/material";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useCallback } from "react";
+
+type RequestAccessSearch = {
+  // An app the user was sent here from because they can't open it yet
+  app?: string;
+};
 
 export const Route = createFileRoute("/_authenticated/request-access/")({
+  validateSearch: (search: Record<string, unknown>): RequestAccessSearch =>
+    typeof search.app === "string" ? { app: search.app } : {},
   component: RequestAccess,
 });
 
@@ -19,6 +28,13 @@ function RequestAccess() {
     refetch,
   } = useGetRequestCatalogApplications();
   const { isAdmin } = useCurrentUser();
+  const { app } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const clearApp = useCallback(
+    () => navigate({ search: {}, replace: true }),
+    [navigate],
+  );
+  useRequestAccessOnArrival(app, clearApp);
 
   if (isPending) {
     return <PageLoader />;
