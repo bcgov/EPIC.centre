@@ -1,14 +1,21 @@
-import { alpha, ListItem, ListItemButton } from "@mui/material";
-import { RouteType } from "./SideNavElements";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { alpha, ListItem, ListItemButton, ListItemIcon } from "@mui/material";
+import { RouteType, useIsActive } from "./SideNavElements";
+import { Link } from "@tanstack/react-router";
 import { theme } from "@/styles/theme";
 import { BCDesignTokens } from "epic.theme";
+import { RailListItem } from "./RailListItem";
 
-export const SubListItem = ({ route }: { route: RouteType }) => {
-  const router = useRouterState();
-  const currentPath = router.location.pathname;
-  const isActive =
-    currentPath === route.path || currentPath.includes(route.path);
+export const SubListItem = ({
+  route,
+  collapsed,
+}: {
+  route: RouteType;
+  collapsed?: boolean;
+}) => {
+  const isActive = useIsActive(route.path);
+  if (collapsed) return <RailListItem route={route} isActive={isActive} />;
+
+  const Icon = route.icon;
   return (
     <ListItem
       key={`sub-list-${route?.name}`}
@@ -42,6 +49,9 @@ export const SubListItem = ({ route }: { route: RouteType }) => {
               : "inherit",
           }}
         >
+          <ListItemIcon sx={{ minWidth: 32, color: BCDesignTokens.themeGray100 }}>
+            <Icon fontSize="small" />
+          </ListItemIcon>
           <span
             key={`sub-list-text-${route?.name}`}
             style={{
